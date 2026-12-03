@@ -11,13 +11,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     $pdo = db();
 
-    // Pastikan akun default tersedia dengan hash PHP asli untuk '123456'
+    // Otomatis buat akun default plain-text jika tabel users masih kosong
     $countUsers = (int)$pdo->query('SELECT COUNT(*) FROM users')->fetchColumn();
     if ($countUsers === 0) {
-        $defaultHash = password_hash('123456', PASSWORD_DEFAULT);
         $seed = $pdo->prepare('INSERT IGNORE INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)');
-        $seed->execute(['Nabil', 'mahasiswa@kampus.ac.id', $defaultHash, 'student']);
-        $seed->execute(['Dosen Pengampu', 'dosen@kampus.ac.id', $defaultHash, 'lecturer']);
+        $seed->execute(['Nabil', 'mahasiswa@kampus.ac.id', '123456', 'student']);
+        $seed->execute(['Dosen Pengampu', 'dosen@kampus.ac.id', '123456', 'lecturer']);
     }
 
     $stmt = $pdo->prepare('SELECT id, name, email, password_hash, role FROM users WHERE LOWER(TRIM(email)) = ? LIMIT 1');
@@ -25,9 +24,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $user = $stmt->fetch();
 
     if (!$user) {
-        $error = 'Email tidak terdaftar di database (' . $email . ').';
-    } elseif (!password_verify($password, $user['password_hash'])) {
-        $error = 'Password salah untuk akun ' . $user['email'] . '.';
+        $error = 'Email tidak terdaftar di database.';
+    } elseif ($password !== trim($user['password_hash'])) {
+        $error = 'Password salah.';
     } else {
         session_regenerate_id(true);
         $_SESSION['user'] = [
