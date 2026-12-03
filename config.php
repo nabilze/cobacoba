@@ -45,13 +45,29 @@ function db(): PDO {
         PDO::ATTR_EMULATE_PREPARES => false,
     ];
 
-    // Aktifkan SSL otomatis jika terhubung ke database cloud (bukan localhost)
     if (DB_HOST !== '127.0.0.1' && DB_HOST !== 'localhost') {
-        $options[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
-        $options[PDO::MYSQL_ATTR_SSL_CA] = '/etc/ssl/certs/ca-certificates.crt';
+        $sslVerify = defined('Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT')
+            ? constant('Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT')
+            : (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT') ? constant('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT') : null);
+
+        $sslCa = defined('Pdo\Mysql::ATTR_SSL_CA')
+            ? constant('Pdo\Mysql::ATTR_SSL_CA')
+            : (defined('PDO::MYSQL_ATTR_SSL_CA') ? constant('PDO::MYSQL_ATTR_SSL_CA') : null);
+
+        if ($sslVerify !== null) {
+            $options[$sslVerify] = false;
+        }
+        if ($sslCa !== null && is_file('/etc/ssl/certs/ca-certificates.crt')) {
+            $options[$sslCa] = '/etc/ssl/certs/ca-certificates.crt';
+        }
     }
 
-    $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
+    try {
+        $pdo = new PDO($dsn, DB_USER, DB_PASS, $options);
+    } catch (PDOException $e) {
+        http_response_code(500);
+        exit('Koneksi Database Gagal: ' . htmlspecialchars($e->getMessage()));
+    }
     return $pdo;
 }
 
