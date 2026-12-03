@@ -1,7 +1,11 @@
 <?php
 declare(strict_types=1);
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    ini_set('session.cookie_httponly', '1');
+    ini_set('session.use_strict_mode', '1');
+    session_start();
+}
 
 // Load local .env values when present. Existing server environment variables
 // (such as Railway Variables) take priority and are never overwritten.
@@ -17,7 +21,7 @@ if (is_file($envFile) && is_readable($envFile)) {
         $name = trim($name);
         $value = trim($value);
 
-        if ($name !== '' && getenv($name) === false) {
+        if ($name !== '' && getenv($name) === false && !isset($_ENV[$name])) {
             $value = trim($value, " \"'");
             putenv($name . '=' . $value);
             $_ENV[$name] = $value;
@@ -25,12 +29,19 @@ if (is_file($envFile) && is_readable($envFile)) {
     }
 }
 
+function env_val(string $key, string $default = ''): string {
+    $val = getenv($key);
+    if ($val !== false && $val !== '') return (string)$val;
+    if (!empty($_ENV[$key])) return (string)$_ENV[$key];
+    if (!empty($_SERVER[$key])) return (string)$_SERVER[$key];
+    return $default;
+}
 
-define('DB_HOST', getenv('MYSQLHOST') ?: (getenv('DB_HOST') ?: '127.0.0.1'));
-define('DB_NAME', getenv('MYSQLDATABASE') ?: (getenv('DB_NAME') ?: 'mytask_db'));
-define('DB_USER', getenv('MYSQLUSER') ?: (getenv('DB_USER') ?: 'root'));
-define('DB_PASS', getenv('MYSQLPASSWORD') ?: (getenv('DB_PASS') ?: ''));
-define('DB_PORT', getenv('MYSQLPORT') ?: (getenv('DB_PORT') ?: '3306'));
+define('DB_HOST', env_val('MYSQLHOST', env_val('DB_HOST', '127.0.0.1')));
+define('DB_NAME', env_val('MYSQLDATABASE', env_val('DB_NAME', 'mytask_db')));
+define('DB_USER', env_val('MYSQLUSER', env_val('DB_USER', 'root')));
+define('DB_PASS', env_val('MYSQLPASSWORD', env_val('DB_PASS', '')));
+define('DB_PORT', env_val('MYSQLPORT', env_val('DB_PORT', '3306')));
 
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024; // 10 MB
 
